@@ -209,7 +209,13 @@ def scan_text(source, filename):
         for rid,(rule_lang,pattern,spec) in RULES.items():
             if lang!=rule_lang and not (lang=="cpp" and rule_lang=="c") and not (lang=="typescript" and rule_lang=="javascript"): continue
             if syntax_lang and spec.get("category")=="credentials": continue
-            if pattern.search(line):
+            matches=pattern.search(line)
+            if not matches and lang=="python" and result["parser_status"]=="parsed":
+                for candidate in pattern.finditer(raw):
+                    if candidate.start()<len(line) and not line[candidate.start()].isspace():
+                        matches=candidate
+                        break
+            if matches:
                 severity=spec["severity"]
                 if severity=="Critical": severity="High"
                 add(finding(rid,num,spec["issue"],severity,spec.get("cwe_id",""),spec.get("recommendation","Review the construct."),spec.get("category","general"),"pattern"))

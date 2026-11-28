@@ -72,8 +72,8 @@ The live Coverage panel displays the engine's rule counts and analysis modes, wi
 | Language | Mode |
 |---|---|
 | Python | Selected AST checks, patterns |
-| JavaScript / JSX | Selected AST checks, patterns; parser limitations are reported |
-| TypeScript / TSX | Patterns, including JavaScript rules; no TypeScript AST |
+| JavaScript / JSX | Tree-sitter syntax tree, selected structural checks and contextual patterns |
+| TypeScript / TSX | Tree-sitter syntax tree, selected structural checks and JavaScript patterns |
 | C / C++ | Patterns, including C rules inherited by C++ |
 | Java, PHP, HTML | Patterns |
 | Go, Ruby, C#, Rust, Kotlin, Swift | Limited focused patterns |
@@ -133,7 +133,7 @@ The GitHub workflow runs regression tests and generates actual JSON/SARIF artifa
 
 ## Project boundaries
 
-CodeGuard supports authorized defensive source review. It does not execute submitted programs. It is not a replacement for human security review or mature analyzers. Dependencies are not yet reproducibly locked; independent dependency, security, accessibility and browser testing remain necessary before production use.
+CodeGuard supports authorized defensive source review. It does not execute submitted programs. It is not a replacement for human security review or mature analyzers. Runtime dependency versions are pinned; hashes and platform-specific resolution are not yet locked; independent dependency, security, accessibility and browser testing remain necessary before production use.
 
 ---
 

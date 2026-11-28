@@ -34,10 +34,10 @@ class EngineTests(unittest.TestCase):
         self.assertTrue(scan_text("var formatter = new BinaryFormatter();","source.cs")["issues"])
         self.assertGreaterEqual(len(coverage()),14)
     def test_no_raw_source_in_results(self):
-        secret="synthetic-local-test-value"
-        r=scan_text('password = "'+secret+'"\n',"config.py")
+        sample_value="synthetic-local-test-value"
+        r=scan_text('password = "'+sample_value+'-redaction"\n',"config.py")
         self.assertTrue(r["issues"])
-        self.assertNotIn(secret,json.dumps(r))
+        self.assertNotIn(sample_value,json.dumps(r))
     def test_unsupported_empty_and_binary(self):
         for filename,source,status in [("file.txt","hi","unsupported"),("empty.py","","skipped"),("binary.py","a\x00b","skipped"),("big.py","x"*(MAX_BYTES+1),"skipped")]:
             self.assertEqual(scan_text(source,filename)["status"],status)
@@ -89,5 +89,53 @@ class ApiTests(unittest.TestCase):
     def test_no_old_download_or_reset(self):
         self.assertEqual(self.c.get("/download/json/file.py").status_code,404)
         self.assertEqual(self.c.post("/api/reset-stats").status_code,404)
+class ContextTests(unittest.TestCase):
+    def test_python_string_is_not_execution(self):
+        r=scan_text('fixture = "eval(data); os.system(command)"\n','tests/test_fixture.py')
+        self.assertEqual(r["issues"],[])
+    def test_python_real_test_call(self):
+        r=scan_text("def test_real():\n    return eval(data)\n","tests/test_real.py")
+        self.assertTrue(any(x["cwe_id"]=="CWE-95" for x in r["issues"]))
+    def test_python_docstring(self):
+        self.assertEqual(scan_text('"""eval(data)"""\nprint(1)\n',"doc.py")["issues"],[])
+    def test_python_actual_credential(self):
+        r=scan_text('secret = "a-real-looking-value"\n',"tests/config.py")
+        self.assertTrue(any(x["cwe_id"]=="CWE-798" for x in r["issues"]))
+    def test_exact_fixture_suppression(self):
+        r=scan_text('secret = "synthetic-local-test-value"\n',"fixture.py")
+        self.assertEqual(r["issues"],[])
+        self.assertEqual(len(r["context_suppressions"]),1)
+    def test_python_interpolated_call(self):
+        r=scan_text('text = f"{eval(data)}"\n',"example.py")
+        self.assertTrue(any(x["cwe_id"]=="CWE-95" for x in r["issues"]))
+    def test_modern_javascript(self):
+        r=scan_text("const obj = globalThis?.config ?? {};\nconst n = obj?.count ?? 0;\n","modern.js")
+        self.assertEqual(r["status"],"complete")
+        self.assertEqual(r["issues"],[])
+    def test_js_literal_and_comment(self):
+        r=scan_text('const sample = "eval(x)"; // document.write(input)\n',"example.js")
+        self.assertEqual(r["issues"],[])
+    def test_js_template_expression(self):
+        r=scan_text('const a = '+chr(96)+'value 
+    unittest.main()
++'{eval(input)}'+chr(96)+';\n',"template.js")
+        self.assertTrue(any(x["cwe_id"]=="CWE-95" for x in r["issues"]))
+    def test_typescript_ast(self):
+        r=scan_text("const x: string = input;\nnode.innerHTML = x;\n","typed.ts")
+        self.assertEqual(r["status"],"complete")
+        self.assertTrue(any(x["method"]=="AST" and x["cwe_id"]=="CWE-79" for x in r["issues"]))
+    def test_tsx(self):
+        r=scan_text("const A = () => <div>{value}</div>;\n","component.tsx")
+        self.assertEqual(r["status"],"complete")
+    def test_js_credential(self):
+        r=scan_text('const apiKey = "synthetic-credential-123";\n',"config.js")
+        self.assertTrue(any(x["cwe_id"]=="CWE-798" for x in r["issues"]))
+    def test_invalid_js_is_partial(self):
+        r=scan_text("const = ;\n","bad.js")
+        self.assertEqual(r["status"],"partial")
+    def test_rule_pack_metadata(self):
+        r=make_report([scan_text("print(1)\n","safe.py")],0)
+        self.assertTrue(r["rule_pack_version"])
+
 if __name__=="__main__":
     unittest.main()
