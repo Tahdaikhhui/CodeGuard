@@ -48,7 +48,14 @@ def main():
             sarif=json.loads((OUTPUT/"actual-training-review.sarif").read_text())
             assert any(x.get("codeFlows") for x in sarif["runs"][0]["results"])
             assert "propagation" in (OUTPUT/"actual-training-review.csv").read_text()
+            page.emulate_media(media="print")
+            for theme in ("dark","light"):
+                page.locator("html").evaluate("(el,t)=>el.dataset.theme=t",theme)
+                assert page.locator(".report-body").evaluate("(el)=>getComputedStyle(el).backgroundColor")=="rgb(255, 255, 255)"
+                assert page.locator(".report-body h2").evaluate("(el)=>getComputedStyle(el).color")=="rgb(19, 36, 55)"
+            page.locator("html").evaluate("(el)=>el.dataset.theme='dark'")
             page.pdf(path=str(OUTPUT/"actual-training-review.pdf"),format="A4",print_background=True,prefer_css_page_size=True)
+            page.emulate_media(media="screen")
             assert (OUTPUT/"actual-training-review.pdf").read_bytes().startswith(b"%PDF")
             page.locator("#theme").click()
             assert page.locator("html").get_attribute("data-theme")=="light"
@@ -57,7 +64,7 @@ def main():
             assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1")
             assert not errors,errors
             browser.close()
-        (OUTPUT/"validation.json").write_text(json.dumps({"status":"passed","scope":"Chromium desktop/mobile smoke test on an intentionally unsafe synthetic source file","checks":["real API scan","data-flow trace rendered","JSON, CSV and SARIF download","SARIF trace parity","PDF rendered","theme toggle","mobile overflow","no page errors"]},indent=2))
+        (OUTPUT/"validation.json").write_text(json.dumps({"status":"passed","scope":"Chromium desktop/mobile smoke test on an intentionally unsafe synthetic source file","checks":["real API scan","data-flow trace rendered","JSON, CSV and SARIF download","SARIF trace parity","PDF rendered","print palette verified in dark and light themes","theme toggle","mobile overflow","no page errors"]},indent=2))
     finally:
         proc.terminate()
         try: proc.wait(timeout=5)
