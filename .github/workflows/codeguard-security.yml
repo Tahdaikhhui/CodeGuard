@@ -55,7 +55,7 @@ jobs:
           git archive --format=zip --prefix=CodeGuard/ HEAD -o security-reports/CodeGuard-source.zip
       - name: Upload actual review artifacts
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: codeguard-source-review
           path: security-reports/
@@ -78,7 +78,7 @@ jobs:
         run: python tools/browser_smoke.py
       - name: Upload browser evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: codeguard-browser-evidence
           path: security-reports/browser/
