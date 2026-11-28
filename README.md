@@ -29,6 +29,9 @@ CodeGuard now uses the same bounded analysis engine for the web workspace, CLI a
 
 ## Quick start
 
+**Windows:** from the extracted project folder, run `start-codeguard.cmd`. It creates a local virtual environment, installs the pinned dependencies and starts the loopback service. Python 3.12 is recommended. The first installation requires internet access. Open http://127.0.0.1:5000 after startup.
+
+
 Python 3.10+ is recommended. CI uses Python 3.12.
 
 ```bash
@@ -124,7 +127,7 @@ The older statistics-reset and filename-based download endpoints were removed. T
 
 ## Scan comparison and traces
 
-Findings with method `data-flow` include a redacted line-level trace in the explorer, print report, JSON and server-side SARIF. Run `python comparison.py old.json new.json --output comparison.json` for exact-location comparisons; absent findings are not verified fixes. Run `python benchmark_flow.py` for the small development fixture corpus (not an independent benchmark).
+Findings with method `data-flow` include a redacted line-level trace in the explorer, print report, JSON, CSV and SARIF. Run `python comparison.py old.json new.json --output comparison.json` for exact-location comparisons; absent findings are not verified fixes. Run `python benchmark_flow.py` for the small development fixture corpus (not an independent benchmark).
 
 ## Validation
 
@@ -134,6 +137,10 @@ node --check static/workspace.js
 ```
 
 The GitHub workflow runs regression tests and generates actual JSON/SARIF artifacts from the repository. Static findings are not automatically published as confirmed vulnerabilities. See [upgrade review](UPGRADE-REVIEW.md) for original defects, changes and remaining limitations. Test fixtures are synthetic and intentionally scoped.
+
+## Release evidence
+
+See [local release validation](RELEASE-VALIDATION.md) for measured scan results, benchmark limitations, launch instructions and outstanding enterprise features. GitHub Actions produces a source archive and real browser evidence when its jobs succeed.
 
 ## Project boundaries
 
