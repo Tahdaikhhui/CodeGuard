@@ -1,456 +1,144 @@
 <div align="center">
 
-  <!-- Animated Wave Header -->
-<img width="100%" src="https://capsule-render.vercel.app/api?type=waving&color=gradient&customColorList=6,11,20&height=280&section=header&text=CodeGuard&fontSize=80&fontColor=fff&animation=twinkling&fontAlignY=35&desc=🛡️%20Security%20Code%20Scanner&descAlignY=55&descSize=28" />
+<img src="assets/codeguard-banner.svg" alt="CodeGuard — Inspect the code. Understand the risk." width="100%">
 
-<br/>
+# CodeGuard
 
-<img src="https://readme-typing-svg.herokuapp.com?font=JetBrains+Mono&weight=600&size=32&pause=1000&color=00D9FF&center=true&vCenter=true&width=800&lines=Static+Code+Security+Scanner;Vulnerability+Detection+Engine;Multi-Language+Analysis;Cross-Platform+Support;Real-Time+Security+Scanning" />
+**Source security review / evidence / remediation**
 
-<br/>
+A local-first static source review workspace, designed to support careful security analysis rather than promise automatic assurance.
 
-![Version](https://img.shields.io/badge/VERSION-2.0.0-00D9FF?style=for-the-badge&labelColor=0a0a23&color=1a1a2e)
-![Python](https://img.shields.io/badge/PYTHON-3.8+-00FF88?style=for-the-badge&labelColor=0a0a23&color=1a1a2e)
-![License](https://img.shields.io/badge/LICENSE-MIT-FF3366?style=for-the-badge&labelColor=0a0a23&color=1a1a2e)
-![Stars](https://img.shields.io/github/stars/ZeroHack01/CodeGuard?style=for-the-badge&labelColor=0a0a23&color=1a1a2e&label=STARS)
-
-<br/>
-
-**🔍 Advanced static code analysis tool for comprehensive security vulnerability detection**
-
-[🚀 Installation](#installation) • [📱 Web Interface](#web-interface-preview) • [📖 Usage Guide](#usage-guide) • [🔧 API Reference](#api-reference) • [🌐 Languages](#supported-languages-and-frameworks)
+[Quick start](#quick-start) · [Review workflow](#review-workflow) · [Coverage](#coverage) · [Reports](#reports) · [Architecture](#architecture) · [Validation](#validation)
 
 </div>
 
 ---
 
-## 🛡️ **What CodeGuard Does**
+## What changed
 
-CodeGuard is a cutting-edge static code analyzer that identifies security vulnerabilities using advanced pattern matching and comprehensive code analysis across multiple programming languages.
+CodeGuard now uses the same bounded analysis engine for the web workspace, CLI and real CI review. The prior release's rule catalog and screenshots are retained. The former mock CI findings, unsupported accuracy claims, misleading clean-scan labels, broad test-file exclusions and separate browser-only detector have been removed from the active release.
 
-<table>
-<tr>
-<td width="50%">
+| Workspace | Capabilities |
+|---|---|
+| Input | Multi-file review, drag/drop, pasted source, intentionally unsafe training example |
+| Analysis | Selected Python and JavaScript AST rules, language-specific heuristic rules, universal credential indicators |
+| Findings | Severity and file filters, CWE/rule IDs, local evidence context, analyst review decisions |
+| Reports | Executive summary, severity chart, file coverage, remediation, print-to-PDF, JSON, CSV, SARIF |
+| Privacy | Local-only Flask service, no third-party scripts, no permanent source upload folder |
+| Protection | Bounded file and batch sizes, subprocess timeouts, concurrency limit, CSP, trusted hosts, same-origin requests |
 
-### 🔍 **Security Detection**
-- **Code Injection** - eval(), exec(), dynamic execution
-- **Authentication Flaws** - Hardcoded secrets & credentials  
-- **Command Injection** - System command vulnerabilities
-- **Memory Safety** - Buffer overflows (C/C++)
-- **Web Security** - XSS, CSRF, DOM manipulation
-- **Database Security** - SQL injection patterns
-- **Cryptography** - Weak algorithms & implementations
+## Quick start
 
-</td>
-<td width="50%">
+Python 3.10+ is recommended. CI uses Python 3.12.
 
-### 📊 **Professional Features**
-- **Real-time Analysis** - Instant vulnerability detection
-- **Severity Classification** - Critical, High, Medium, Low
-- **Smart Recommendations** - Auto-generated fix suggestions
-- **Multiple Formats** - JSON, CSV, HTML reports
-- **Web Dashboard** - Interactive browser interface
-- **REST API** - Programmatic access & integration
-- **CI/CD Ready** - Pipeline integration support
+```bash
+git clone https://github.com/Tahdaikhhui/CodeGuard.git
+cd CodeGuard
+python -m venv .venv
+```
 
-</td>
-</tr>
-</table>
-
----
-
-## 🚀 **Installation**
-
-<div align="center">
-
-### **🌍 Cross-Platform Installation**
-
-</div>
-
-<table>
-<tr>
-<td width="33%" align="center">
-
-### 🪟 **Windows**
+Activate on Windows PowerShell:
 
 ```powershell
-# PowerShell
-git clone https://github.com/ZeroHack01/CodeGuard.git
-cd CodeGuard
+.\.venv\Scripts\Activate.ps1
+```
 
-# Virtual Environment
-python -m venv venv
-venv\Scripts\activate
+On Linux/macOS:
 
-# Dependencies
-pip install -r requirements.txt
+```bash
+source .venv/bin/activate
+```
 
-# Launch Scanner
+```bash
+python -m pip install -r requirements.txt
 python app.py
 ```
 
-**💡 Access:** `http://localhost:5000`
+Open **http://127.0.0.1:5000**. This is a local Flask application, not a static GitHub Pages service. Do not expose the development server to the public internet. A production deployment would require its own authentication, isolation, TLS, quotas, monitoring and threat model.
 
-</td>
-<td width="33%" align="center">
+## Review workflow
 
-### 🍎 **macOS**
+1. Choose authorized source files or paste a snippet.
+2. Run the review; inspect complete, partial, skipped, unsupported, timeout and error statuses.
+3. Filter findings and reveal source context only when needed. Review the data flow and actual conditions.
+4. Record analyst decisions, address issues, re-scan, and export evidence.
+
+A complete status means the configured checks ran to completion. Zero findings does not establish security. A review label such as Resolved is analyst-entered, not an independently validated fix.
+
+## Coverage
+
+The live Coverage panel displays the engine's rule counts and analysis modes, with shared and inherited checks explained.
+
+| Language | Mode |
+|---|---|
+| Python | Selected AST checks, patterns |
+| JavaScript / JSX | Selected AST checks, patterns; parser limitations are reported |
+| TypeScript / TSX | Patterns, including JavaScript rules; no TypeScript AST |
+| C / C++ | Patterns, including C rules inherited by C++ |
+| Java, PHP, HTML | Patterns |
+| Go, Ruby, C#, Rust, Kotlin, Swift | Limited focused patterns |
+
+The engine also identifies possible embedded credentials and private-key markers. Findings are potential security-sensitive constructs; severity describes review priority, not confirmed exploitability. The engine is not interprocedural taint analysis, an SCA/CVE database, a runtime scanner, or an audit certification.
+
+## Reports
+
+The report studio includes an executive summary, per-file analysis status, severity-distribution graphic and remediation guidance. Use **Print / Save PDF** to create a PDF through the browser. Export the same review as JSON, spreadsheet-safe CSV or SARIF. Reports omit source excerpts; the optional source viewer is local and excluded from exports. JSON includes analyst review decisions.
+
+Original project screenshots remain in [screenshots/](screenshots/) as historical examples; they do not depict the current interface.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  A[Browser source selection] --> B[Loopback Flask API]
+  C[Local CLI] --> D[Bounded analysis worker]
+  B --> D
+  D --> E[AST and heuristic rules]
+  E --> F[Structured findings and coverage]
+  F --> G[Review workspace]
+  F --> H[JSON and SARIF]
+  G --> I[Print report and CSV]
+```
+
+The web endpoint accepts up to 12 UTF-8 source files per request, 256 KiB per file and 4 MiB total request body. Analysis is isolated in a child process with a six-second per-file timeout and 25-second batch analysis budget. The OS/framework may use temporary storage for multipart parsing; no application upload directory is retained. Input code is not executed. Process boundaries and limits are not an OS sandbox.
+
+### CLI
 
 ```bash
-# Terminal
-git clone https://github.com/ZeroHack01/CodeGuard.git
-cd CodeGuard
-
-# Virtual Environment  
-python3 -m venv venv
-source venv/bin/activate
-
-# Dependencies
-pip3 install -r requirements.txt
-
-# Launch Scanner
-python3 app.py
+python codeguard_cli.py path/to/source --json results.json --sarif results.sarif
+python codeguard_cli.py path/to/source --fail-on high
 ```
 
-**💡 Access:** `http://localhost:5000`
+Exit 0 means configured checks completed and the selected gate did not fire; 1 means findings reached the selected review gate; 2 means analysis was incomplete or the invocation was invalid. Direct CLI scanning is local and intended for trusted, authorized paths.
 
-</td>
-<td width="33%" align="center">
+### API
 
-### 🐧 **Linux**
+- `GET /api/health` — engine version, analysis coverage and configured limits.
+- `POST /api/scan` — repeated multipart field `file`, returns structured review.
 
 ```bash
-# Ubuntu/Debian
-sudo apt update && sudo apt install -y \
-  python3 python3-pip python3-venv git
-
-# CentOS/RHEL/Fedora
-sudo dnf install python3 python3-pip git
-
-# Setup
-git clone https://github.com/ZeroHack01/CodeGuard.git
-cd CodeGuard
-python3 -m venv venv
-source venv/bin/activate
-pip3 install -r requirements.txt
-
-# Launch
-python3 app.py
+curl -F "file=@example.py" http://127.0.0.1:5000/api/scan
 ```
 
-**💡 Access:** `http://localhost:5000`
+The older statistics-reset and filename-based download endpoints were removed. The old `scanner.scan_file(path)` compatibility function returns findings; prefer `scan_path(path)` for file status and warnings, or the bounded worker/API for untrusted inputs.
 
-</td>
-</tr>
-</table>
-
-### 🐳 **Docker Deployment**
-
-<div align="center">
+## Validation
 
 ```bash
-# Option 1: Docker Hub
-docker pull zerohack01/codeguard:latest
-docker run -d -p 5000:5000 --name codeguard-scanner zerohack01/codeguard:latest
-
-# Option 2: Build from Source
-git clone https://github.com/ZeroHack01/CodeGuard.git && cd CodeGuard
-docker build -t codeguard-scanner .
-docker run -d -p 5000:5000 --name codeguard-scanner codeguard-scanner
-
-# Container Management
-docker stop codeguard-scanner      # Stop container
-docker start codeguard-scanner     # Start container  
-docker rm codeguard-scanner        # Remove container
+python -m unittest discover -s tests -v
+node --check static/workspace.js
 ```
 
-**🌐 Web Interface:** `http://localhost:5000`
+The GitHub workflow runs regression tests and generates actual JSON/SARIF artifacts from the repository. Static findings are not automatically published as confirmed vulnerabilities. See [upgrade review](UPGRADE-REVIEW.md) for original defects, changes and remaining limitations. Test fixtures are synthetic and intentionally scoped.
 
-</div>
+## Project boundaries
 
----
-
-## 📱 **Web Interface Preview**
-
-### 🎮 **Interactive Dashboard**
-
-<div align="center">
-
-![CodeGuard Dashboard](https://raw.githubusercontent.com/ZeroHack01/CodeGuard/main/screenshots/dashboard.png)
-
-**🎯 Main Dashboard** - Clean interface for uploading and managing code analysis
-
-</div>
-
-### 📤 **Smart File Upload System**
-
-<div align="center">
-
-![File Upload Interface](https://raw.githubusercontent.com/ZeroHack01/CodeGuard/main/screenshots/upload.png)
-
-**🔄 Drag & Drop Upload** - Support for multiple files with automatic language detection
-
-</div>
-
-### 📊 **Comprehensive Results Dashboard**
-
-<div align="center">
-
-![Security Analysis Results](https://raw.githubusercontent.com/ZeroHack01/CodeGuard/main/screenshots/results.png)
-
-**🔍 Detailed Analysis** - Line-by-line vulnerability reporting with severity levels and fix recommendations
-
-</div>
-
----
-
-## 📖 **Usage Guide**
-
-### 🐧 **Linux**
-1. **Access** via browser: `localhost:5000`
-2. **Select** files for scanning
-3. **Process** vulnerability analysis
-4. **Examine** color-coded results
-5. **Generate** exportable reports
-
-</td>
-</tr>
-</table>
-
-### 💻 **Command Line Interface**
-
-```python
-# Python Integration
-from scanner import scan_file
-
-# Single file analysis
-results = scan_file('vulnerable_app.py')
-for vulnerability in results:
-    print(f"🚨 Line {vulnerability['line']}: {vulnerability['issue']}")
-    print(f"   Severity: {vulnerability['severity']}")
-```
-
-```bash
-# REST API Usage
-curl -X POST -F "file=@security_test.py" \
-     -H "Content-Type: multipart/form-data" \
-     http://localhost:5000/api/scan
-```
-
----
-
-## 🌐 **Supported Languages and Frameworks**
-
-<div align="center">
-
-![</>](https://raw.githubusercontent.com/ZeroHack01/CodeGuard/main/screenshots/chart.png)
-
-*Visual distribution of CodeGuard's language detection capabilities*
-
-</div>
-
----
-
-### **📋 Language Details**
-
-| Language | Extensions | Security Patterns | Framework Support |
-|----------|------------|-------------------|-------------------|
-| 🐍 **Python** | `.py .pyw .pyc` | eval(), exec(), os.system(), pickle.loads() | Django, Flask, FastAPI |
-| 🟨 **JavaScript** | `.js .jsx .mjs` | innerHTML, eval(), document.write() | React, Vue, Angular |
-| ⚡ **TypeScript** | `.ts .tsx .d.ts` | Type safety issues, XSS vulnerabilities | Angular, React TS |
-| 🔵 **C/C++** | `.c .cpp .h .hpp` | gets(), strcpy(), malloc(), system() | Native, Qt, Boost |
-| ☕ **Java** | `.java .jar .class` | Runtime.exec(), reflection, deserialization | Spring, Struts, JSF |
-| 🐘 **PHP** | `.php .phtml .php3` | eval(), shell_exec(), include(), mysqli | Laravel, Symfony, CodeIgniter |
-| 💎 **Ruby** | `.rb .rbw .rake` | eval(), system(), send(), constantize() | Rails, Sinatra, Hanami |
-| 🐹 **Go** | `.go .mod .sum` | exec.Command(), unsafe.Pointer, sql.Query | Gin, Echo, Fiber |
-| 🌐 **HTML/CSS** | `.html .htm .css` | Script injection, unsafe protocols | Bootstrap, Tailwind |
+CodeGuard supports authorized defensive source review. It does not execute submitted programs. It is not a replacement for human security review or mature analyzers. Dependencies are not yet reproducibly locked; independent dependency, security, accessibility and browser testing remain necessary before production use.
 
 ---
 
 <div align="center">
 
-**📊 Total: 9 Languages | 75+ Security Patterns | 83% Average Coverage**
-
-</div>
-
----
-
-## 🔧 **API Reference**
-
-### 📡 **Available Endpoints**
-
-| Method | Endpoint | Description | Parameters |
-|--------|----------|-------------|------------|
-| `POST` | `/api/scan` | Upload and analyze file | `file` (multipart/form-data) |
-| `GET` | `/` | Access web interface | None |
-
-### 📝 **API Usage Examples**
-
-```bash
-# Upload and scan a file
-curl -X POST \
-  -F "file=@source_code.py" \
-  -H "Accept: application/json" \
-  http://localhost:5000/api/scan
-
-# Test with vulnerable Python code
-echo 'eval(user_input)' > test.py
-curl -X POST -F "file=@test.py" http://localhost:5000/api/scan
-
-# Test with hardcoded credentials
-echo 'password = "admin123"' > config.py  
-curl -X POST -F "file=@config.py" http://localhost:5000/api/scan
-```
-
-### 📋 **Response Format**
-
-```json
-{
-  "success": true,
-  "filename": "source_code.py",
-  "language": "python",
-  "issues": [
-    {
-      "line": 15,
-      "code": "eval(data)",
-      "issue": "Code Injection",
-      "severity": "Critical"
-    }
-  ],
-  "total_issues": 1
-}
-```
-
----
-
-## 📊 **Sample Output**
-
-<details>
-<summary><b>🔍 Example scan results</b></summary>
-
-```json
-{
-  "filename": "app.py",
-  "language": "python",
-  "scan_time": 0.8,
-  "issues": [
-    {
-      "line": 23,
-      "code": "eval(user_input)",
-      "issue": "Code Injection",
-      "severity": "Critical",
-      "description": "Dynamic code execution detected"
-    },
-    {
-      "line": 15,
-      "code": "password = 'admin123'",
-      "issue": "Hardcoded Password",
-      "severity": "High",
-      "description": "Credentials found in source code"
-    },
-    {
-      "line": 31,
-      "code": "os.system(command)",
-      "issue": "Command Injection",
-      "severity": "High",
-      "description": "System command execution risk"
-    }
-  ],
-  "summary": {
-    "total_issues": 3,
-    "critical": 1,
-    "high": 2,
-    "medium": 0
-  }
-}
-```
-
-</details>
-
----
-
-## 🧪 **Testing CodeGuard**
-
-Create a test file with known vulnerabilities:
-
-```python
-# test_vulnerable.py
-api_key = "sk-1234567890abcdef"    # Hardcoded credential
-user_code = input("Enter code: ")
-eval(user_code)                    # Code injection
-os.system("ls " + user_path)       # Command injection
-```
-
-Expected result: 3 security issues detected
-
----
-
-## ⚙️ **Configuration**
-
-<details>
-<summary><b>🔧 Environment Settings</b></summary>
-
-```bash
-# Server Configuration
-FLASK_HOST=0.0.0.0              # Bind address
-FLASK_PORT=5000                 # Port number
-FLASK_DEBUG=false               # Debug mode
-
-# File Processing
-MAX_FILE_SIZE=10485760          # 10MB limit
-UPLOAD_TIMEOUT=30               # 30 seconds
-
-# Scanner Options
-SEVERITY_THRESHOLD=medium       # Minimum severity to report
-EXPORT_FORMATS=json,csv         # Available export formats
-```
-
-</details>
-
----
-
-## 🤝 **Contributing**
-
-1. **Fork** the repository
-2. **Create** feature branch: `git checkout -b feature/amazing-detection`
-3. **Implement** your security improvements  
-4. **Add** comprehensive tests
-5. **Commit** changes: `git commit -m "Add new feature"`
-6. **Push** to branch: `git push origin feature/amazing-detection`
-7. **Submit** Pull Request
-
-### 🐛 **Bug Reports & Feature Requests**
-
-- **🐛 Bug Reports:** Use [GitHub Issues](https://github.com/ZeroHack01/CodeGuard/issues) with detailed reproduction steps
-- **💡 Feature Requests:** Create [GitHub Issues](https://github.com/ZeroHack01/CodeGuard/issues) with enhancement label
-- **🔒 Security Issues:** Email [mongwoiching2080@gmail.com](mailto:mongwoiching2080@gmail.com) for responsible disclosure
-
----
-
-## 📄 **License**
-
-This project is licensed under the **MIT License** - see [LICENSE](LICENSE) file for complete terms.
-
-### 📦 **Dependencies**
-- **Flask** - Web framework for the interface
-- **Werkzeug** - WSGI web application library
-- **Other dependencies** - See `requirements.txt` for complete list
-
----
-
-<!-- Animated Wave Footer -->
-<img width="100%" src="https://capsule-render.vercel.app/api?type=waving&color=gradient&customColorList=6,11,20&height=180&section=footer&text=Secure%20Code%2C%20Secure%20Future&fontSize=45&fontColor=fff&animation=twinkling&fontAlignY=75" />
-
-<div align="center">
-
-<img src="https://readme-typing-svg.herokuapp.com?font=JetBrains+Mono&weight=600&size=24&pause=1000&color=00D9FF&center=true&vCenter=true&width=600&lines=Built+with+❤️+by+@ZeroHack01;Static+Code+Security+Analysis;Open+Source+%26+Community+Driven;Making+Code+Safer+Everywhere" />
-
-<br/>
-
-**[🐛 Report Issues](https://github.com/ZeroHack01/CodeGuard/issues) • [💼 LinkedIn](https://www.linkedin.com/in/mongwoi/) • [📧 Email](mailto:mongwoiching2080@gmail.com)**
-
-[![GitHub](https://img.shields.io/badge/GitHub-ZeroHack01-black?style=flat-square&logo=github)](https://github.com/ZeroHack01)
-
-**⭐ Star this repository if CodeGuard helped secure your code!**
+**Review carefully. Fix deliberately. Verify again.**
 
 </div>
