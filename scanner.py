@@ -1,13 +1,13 @@
 """CodeGuard: bounded, source-only static review. Findings require human review."""
 from __future__ import annotations
 import ast
-import bisect
-import hashlib
 import re
 from pathlib import Path
 from legacy_rules import legacy_patterns
+from syntax_context import mask_python, parse_web
 
-VERSION = "3.0.0"
+VERSION = "3.1.0"
+RULE_PACK_VERSION = "2026.11.28.1"
 MAX_BYTES = 256 * 1024
 MAX_FINDINGS = 250
 EXTENSIONS = {
@@ -56,7 +56,7 @@ SECRET_RULES = (
 def get_language(filename):
     return EXTENSIONS.get(Path(filename).suffix.lower(), "unsupported")
 def coverage():
-    return {lang: {"mode":"AST + patterns" if lang in ("python","javascript") else "patterns only",
+    return {lang: {"mode":"AST + patterns" if lang in ("python","javascript","typescript") else "patterns only",
                    "rules":sum(1 for l,_,_ in RULES.values() if l==lang)}
             for lang in sorted(set(EXTENSIONS.values()))}
 def finding(rid, line, title, severity, cwe, fix, category, method, description="Security-sensitive construct; review context and data flow."):
@@ -68,7 +68,17 @@ def qualified(node, aliases):
     if isinstance(node, ast.Name): return aliases.get(node.id,node.id)
     if isinstance(node, ast.Attribute): return qualified(node.value,aliases)+"."+node.attr
     return ""
-def python_analysis(source, add):
+CREDENTIAL_NAMES = re.compile(r"(?i)^(?:password|passwd|pwd|secret|key|token|api_?key|secret_?key|access_?token|client_?secret|auth)$")
+# Exact synthetic marker from the original redaction test; no blanket test exclusions.
+FIXTURE_LITERALS = frozenset(("synthetic-local-test-value",))
+def credential_literal(name,value,line,add,suppress):
+    if not CREDENTIAL_NAMES.fullmatch(name) or not isinstance(value,str) or len(value)<8:
+        return
+    if value in FIXTURE_LITERALS:
+        suppress({"rule_id":"secret-literal","line":line,"reason":"Exact documented synthetic fixture literal."})
+        return
+    add(finding("secret-literal",line,"Possible embedded credential","High","CWE-798","Revoke exposed credentials if real; store secrets outside source control.","credentials","AST"))
+def python_analysis(source, add, suppress):
     tree=ast.parse(source)
     aliases={}
     for n in ast.walk(tree):
@@ -77,6 +87,17 @@ def python_analysis(source, add):
         elif isinstance(n,ast.ImportFrom) and n.module:
             for a in n.names: aliases[a.asname or a.name]=n.module+"."+a.name
     for n in ast.walk(tree):
+        if isinstance(n,(ast.Assign,ast.AnnAssign,ast.NamedExpr)):
+            v=n.value
+            targets=n.targets if isinstance(n,ast.Assign) else [n.target]
+            if isinstance(v,ast.Constant):
+                for target in targets:
+                    name=target.id if isinstance(target,ast.Name) else target.attr if isinstance(target,ast.Attribute) else ""
+                    credential_literal(name,v.value,n.lineno,add,suppress)
+        if isinstance(n,ast.Dict):
+            for k,v in zip(n.keys,n.values):
+                if isinstance(k,ast.Constant) and isinstance(k.value,str) and isinstance(v,ast.Constant):
+                    credential_literal(k.value,v.value,k.lineno,add,suppress)
         if not isinstance(n,ast.Call): continue
         name=qualified(n.func,aliases)
         line=n.lineno
@@ -100,34 +121,41 @@ def python_analysis(source, add):
         if name.startswith(("requests.","httpx.")) and any(k.arg=="verify" and isinstance(k.value,ast.Constant) and k.value.value is False for k in n.keywords):
             emit("py-verify-false","TLS certificate validation disabled","High","CWE-295","Keep certificate validation enabled.","tls")
     return "AST parsed"
-def javascript_analysis(source, add):
-    import esprima
-    try:
-        tree=esprima.parseModule(source,{"loc":True,"jsx":True}).toDict()
-    except Exception:
-        tree=esprima.parseScript(source,{"loc":True,"jsx":True}).toDict()
-    stack=[tree]
-    while stack:
-        n=stack.pop()
-        if isinstance(n,list): stack.extend(n); continue
-        if not isinstance(n,dict): continue
-        stack.extend(v for v in n.values() if isinstance(v,(dict,list)))
-        kind=n.get("type")
-        line=n.get("loc",{}).get("start",{}).get("line",1)
-        if kind in ("CallExpression","NewExpression"):
-            callee=n.get("callee",{})
-            if callee.get("type")=="Identifier" and callee.get("name") in ("eval","Function"):
+def javascript_analysis(source, filename, add, suppress):
+    raw,tree,nodes,masked=parse_web(source,filename)
+    def value(node):
+        return raw[node.start_byte:node.end_byte].decode("utf-8") if node is not None else ""
+    def literal(node):
+        if node is not None and node.type=="string":
+            text=value(node)
+            return text[1:-1] if len(text)>=2 else ""
+        return None
+    for n in nodes:
+        line=n.start_point.row+1
+        if n.type in ("call_expression","new_expression"):
+            callee=n.child_by_field_name("function") or n.child_by_field_name("constructor")
+            if callee is not None and callee.type=="identifier" and value(callee) in ("eval","Function"):
                 add(finding("js-dynamic-execution",line,"Dynamic code execution","High","CWE-95","Replace eval/Function with explicit operations or JSON.parse for JSON data.","code_injection","AST"))
-        elif kind=="AssignmentExpression":
-            left=n.get("left",{})
-            prop=left.get("property",{})
-            if left.get("type")=="MemberExpression" and (prop.get("name") or prop.get("value")) in ("innerHTML","outerHTML"):
-                add(finding("js-html-sink",line,"HTML insertion sink","Medium","CWE-79","Use textContent for text; sanitize HTML if markup is required.","xss","AST"))
-    return "AST parsed"
+            if value(callee)=="document.write":
+                add(finding("js-document-write",line,"HTML insertion sink","Medium","CWE-79","Use safe DOM construction instead of document.write.","xss","AST"))
+        elif n.type in ("assignment_expression","augmented_assignment_expression"):
+            left=n.child_by_field_name("left")
+            right=n.child_by_field_name("right")
+            if left is not None:
+                prop=left.child_by_field_name("property") or left.child_by_field_name("index")
+                name=literal(prop) or value(prop) or value(left)
+                if left.type in ("member_expression","subscript_expression") and name in ("innerHTML","outerHTML"):
+                    add(finding("js-html-sink",line,"HTML insertion sink","Medium","CWE-79","Use textContent for text; sanitize HTML if markup is required.","xss","AST"))
+                credential_literal(name,literal(right),line,add,suppress)
+        elif n.type in ("variable_declarator","pair"):
+            key=n.child_by_field_name("name") or n.child_by_field_name("key")
+            val=n.child_by_field_name("value")
+            credential_literal(literal(key) or value(key),literal(val),line,add,suppress)
+    return masked,not tree.root_node.has_error
 def scan_text(source, filename):
     lang=get_language(filename)
     result={"filename":filename,"language":lang,"status":"complete","analysis_mode":coverage().get(lang,{}).get("mode","unsupported"),
-            "lines":len(source.splitlines()),"issues":[],"warnings":[],"truncated":False}
+            "lines":len(source.splitlines()),"issues":[],"warnings":[],"truncated":False,"context_suppressions":[],"parser_status":"not applicable","rule_pack_version":RULE_PACK_VERSION}
     if lang=="unsupported":
         result.update(status="unsupported",warnings=["No source-language rules for this extension."])
         return result
@@ -147,29 +175,43 @@ def scan_text(source, filename):
             result["truncated"]=True
             return
         found[key]=item
-    if lang in ("python","javascript"):
+    syntax_lang=lang in ("python","javascript","typescript")
+    context=source
+    if syntax_lang:
         try:
-            (python_analysis if lang=="python" else javascript_analysis)(source,add)
+            if lang=="python":
+                context,lexical_ok=mask_python(source)
+                python_analysis(source,add,result["context_suppressions"].append)
+                if not lexical_ok: raise ValueError("Tokenization incomplete")
+            else:
+                context,parsed=javascript_analysis(source,filename,add,result["context_suppressions"].append)
+                if not parsed: raise ValueError("Syntax tree contains errors")
+            result["parser_status"]="parsed"
         except Exception:
             result["status"]="partial"
-            result["warnings"].append("AST parsing failed or syntax not supported; pattern checks still ran.")
-    # A per-line bound prevents pathological cross-file regex searches; AST handles
-    # selected multiline structures. Full data-flow / reachability is not inferred.
-    for num,line in enumerate(source.splitlines(),1):
-        if len(line)>8192:
+            result["parser_status"]="partial"
+            result["warnings"].append("Syntax analysis incomplete; available contextual pattern checks ran.")
+    raw_lines=source.splitlines()
+    code_lines=context.splitlines()
+    for num,raw in enumerate(raw_lines,1):
+        line=code_lines[num-1] if num<=len(code_lines) else ""
+        if len(raw)>8192:
             result["status"]="partial"
             if "Some lines exceeded the pattern length limit." not in result["warnings"]:
                 result["warnings"].append("Some lines exceeded the pattern length limit.")
             line=line[:8192]
+            raw=raw[:8192]
         for rid,pattern,title in SECRET_RULES:
-            if pattern.search(line):
+            if syntax_lang and rid=="secret-literal" and result["parser_status"]=="parsed": continue
+            if pattern.search(raw if rid=="secret-private-key" or not syntax_lang else line):
                 add(finding(rid,num,title,"High","CWE-798","Revoke exposed credentials if real; store secrets outside source control.","credentials","pattern"))
         if re.match(r"^\s*(?:#|//|/\*|\*)",line): continue
         for rid,(rule_lang,pattern,spec) in RULES.items():
             if lang!=rule_lang and not (lang=="cpp" and rule_lang=="c") and not (lang=="typescript" and rule_lang=="javascript"): continue
+            if syntax_lang and spec.get("category")=="credentials": continue
             if pattern.search(line):
                 severity=spec["severity"]
-                if severity=="Critical": severity="High" # heuristic does not establish exploitability
+                if severity=="Critical": severity="High"
                 add(finding(rid,num,spec["issue"],severity,spec.get("cwe_id",""),spec.get("recommendation","Review the construct."),spec.get("category","general"),"pattern"))
     result["issues"]=sorted(found.values(),key=lambda x:(SEVERITIES.index(x["severity"]),x["line"],x["rule_id"]))
     if result["truncated"]:
