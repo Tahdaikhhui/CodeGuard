@@ -16,6 +16,10 @@ jobs:
     name: CodeQL (${{ matrix.language }})
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    # The first-party browser source is compact, not a vendor bundle.
+    # CodeQL 2.24+ otherwise skips JavaScript with long average lines.
+    env:
+      CODEQL_EXTRACTOR_JAVASCRIPT_ALLOW_MINIFIED_FILES: "true"
     permissions:
       contents: read
       security-events: write
