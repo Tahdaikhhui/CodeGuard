@@ -5,9 +5,10 @@ import re
 from pathlib import Path
 from legacy_rules import legacy_patterns
 from syntax_context import mask_python, parse_web
+from python_flow import analyze as analyze_flow
 
-VERSION = "3.1.0"
-RULE_PACK_VERSION = "2026.11.28.1"
+VERSION = "3.2.0"
+RULE_PACK_VERSION = "2026.11.28.2"
 MAX_BYTES = 256 * 1024
 MAX_FINDINGS = 250
 EXTENSIONS = {
@@ -56,7 +57,7 @@ SECRET_RULES = (
 def get_language(filename):
     return EXTENSIONS.get(Path(filename).suffix.lower(), "unsupported")
 def coverage():
-    return {lang: {"mode":"AST + patterns" if lang in ("python","javascript","typescript") else "patterns only",
+    return {lang: {"mode":"AST + limited local data-flow + patterns" if lang=="python" else "AST + patterns" if lang in ("javascript","typescript") else "patterns only",
                    "rules":sum(1 for l,_,_ in RULES.values() if l==lang)}
             for lang in sorted(set(EXTENSIONS.values()))}
 def finding(rid, line, title, severity, cwe, fix, category, method, description="Security-sensitive construct; review context and data flow."):
@@ -121,6 +122,14 @@ def python_analysis(source, add, suppress):
         if name.startswith(("requests.","httpx.")) and any(k.arg=="verify" and isinstance(k.value,ast.Constant) and k.value.value is False for k in n.keywords):
             emit("py-verify-false","TLS certificate validation disabled","High","CWE-295","Keep certificate validation enabled.","tls")
     return "AST parsed"
+def python_data_flow(source, add):
+    def emit(cwe,title,fix,category,node,trace):
+        item=finding("py-flow-"+cwe.lower(),node.lineno,"Possible untrusted data flow: "+title,"High",cwe,fix,category,"data-flow",
+                     "Recognized input reaches a sensitive operation through supported local expressions. Review actual reachability, validation and context.")
+        item["confidence"]="bounded syntactic flow"
+        item["trace"]=list(trace)
+        add(item)
+    return analyze_flow(ast.parse(source),emit)
 def javascript_analysis(source, filename, add, suppress):
     raw,tree,nodes,masked=parse_web(source,filename)
     def value(node):
@@ -169,7 +178,7 @@ def scan_text(source, filename):
     def add(item):
         key=(item["line"],item["cwe_id"] or item["rule_id"])
         if key in found:
-            if item["method"]=="AST" and found[key]["method"]!="AST": found[key]=item
+            if {"data-flow":3,"AST":2,"pattern":1}.get(item["method"],0)>{"data-flow":3,"AST":2,"pattern":1}.get(found[key]["method"],0): found[key]=item
             return
         if len(found)>=MAX_FINDINGS:
             result["truncated"]=True
@@ -182,6 +191,9 @@ def scan_text(source, filename):
             if lang=="python":
                 context,lexical_ok=mask_python(source)
                 python_analysis(source,add,result["context_suppressions"].append)
+                if not python_data_flow(source,add):
+                    result["status"]="partial"
+                    result["warnings"].append("Python data-flow budget exhausted.")
                 if not lexical_ok: raise ValueError("Tokenization incomplete")
             else:
                 context,parsed=javascript_analysis(source,filename,add,result["context_suppressions"].append)
