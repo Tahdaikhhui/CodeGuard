@@ -142,6 +142,10 @@ The GitHub workflow runs regression tests and generates actual JSON/SARIF artifa
 
 See [local release validation](RELEASE-VALIDATION.md) for measured scan results, benchmark limitations, launch instructions and outstanding enterprise features. GitHub Actions produces a source archive and real browser evidence when its jobs succeed.
 
+## Repository security
+
+See [Security policy](SECURITY.md) for responsible disclosure and [repository security setup](docs/GITHUB-SECURITY.md) for CodeQL, real CodeGuard SARIF uploads, dependency updates and the remaining owner-only security settings.
+
 ## Project boundaries
 
 CodeGuard supports authorized defensive source review. It does not execute submitted programs. It is not a replacement for human security review or mature analyzers. Runtime dependency versions are pinned; hashes and platform-specific resolution are not yet locked; independent dependency, security, accessibility and browser testing remain necessary before production use.
