@@ -116,9 +116,7 @@ class ContextTests(unittest.TestCase):
         r=scan_text('const sample = "eval(x)"; // document.write(input)\n',"example.js")
         self.assertEqual(r["issues"],[])
     def test_js_template_expression(self):
-        r=scan_text('const a = '+chr(96)+'value 
-    unittest.main()
-+'{eval(input)}'+chr(96)+';\n',"template.js")
+        r=scan_text('const a = '+chr(96)+'value '+chr(36)+'{eval(input)}'+chr(96)+';\n',"template.js")
         self.assertTrue(any(x["cwe_id"]=="CWE-95" for x in r["issues"]))
     def test_typescript_ast(self):
         r=scan_text("const x: string = input;\nnode.innerHTML = x;\n","typed.ts")
