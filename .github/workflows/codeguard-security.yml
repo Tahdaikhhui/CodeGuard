@@ -21,7 +21,7 @@ jobs:
       - name: Install runtime dependencies
         run: python -m pip install -r requirements.txt
       - name: Compile Python source
-        run: python -m compileall -q app.py scanner.py syntax_context.py legacy_rules.py reporting.py scan_worker.py codeguard_cli.py tests
+        run: python -m compileall -q app.py scanner.py python_flow.py comparison.py benchmark_flow.py syntax_context.py legacy_rules.py reporting.py scan_worker.py codeguard_cli.py tests
       - name: Run regression tests
         run: python -m unittest discover -s tests -v
       - name: Verify browser script syntax
@@ -42,6 +42,14 @@ jobs:
         run: |
           mkdir -p security-reports
           python codeguard_cli.py . --json security-reports/results.json --sarif security-reports/results.sarif --fail-on none
+      - name: Compare actual scans
+        if: always()
+        run: |
+          if test -f security-reports/baseline.json && test -f security-reports/results.json; then
+            python comparison.py security-reports/baseline.json security-reports/results.json --output security-reports/comparison.json
+          fi
+      - name: Measure development flow fixtures
+        run: python benchmark_flow.py
       - name: Upload actual review artifacts
         if: always()
         uses: actions/upload-artifact@v4

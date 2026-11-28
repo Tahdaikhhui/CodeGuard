@@ -71,14 +71,14 @@ The live Coverage panel displays the engine's rule counts and analysis modes, wi
 
 | Language | Mode |
 |---|---|
-| Python | Selected AST checks, patterns |
+| Python | Selected AST checks, bounded local source-to-sink traces, patterns |
 | JavaScript / JSX | Tree-sitter syntax tree, selected structural checks and contextual patterns |
 | TypeScript / TSX | Tree-sitter syntax tree, selected structural checks and JavaScript patterns |
 | C / C++ | Patterns, including C rules inherited by C++ |
 | Java, PHP, HTML | Patterns |
 | Go, Ruby, C#, Rust, Kotlin, Swift | Limited focused patterns |
 
-The engine also identifies possible embedded credentials and private-key markers. Findings are potential security-sensitive constructs; severity describes review priority, not confirmed exploitability. The engine is not interprocedural taint analysis, an SCA/CVE database, a runtime scanner, or an audit certification.
+The engine also identifies possible embedded credentials and private-key markers. Findings are potential security-sensitive constructs; severity describes review priority, not confirmed exploitability. Local Python may-flow supports recognized console and Flask inputs, selected assignments, expressions and branch joins. It does not model unknown calls, loops, exceptions, full scope or cross-file flow. The engine is not interprocedural taint analysis, an SCA/CVE database, a runtime scanner, or an audit certification.
 
 ## Reports
 
@@ -121,6 +121,10 @@ curl -F "file=@example.py" http://127.0.0.1:5000/api/scan
 ```
 
 The older statistics-reset and filename-based download endpoints were removed. The old `scanner.scan_file(path)` compatibility function returns findings; prefer `scan_path(path)` for file status and warnings, or the bounded worker/API for untrusted inputs.
+
+## Scan comparison and traces
+
+Findings with method `data-flow` include a redacted line-level trace in the explorer, print report, JSON and server-side SARIF. Run `python comparison.py old.json new.json --output comparison.json` for exact-location comparisons; absent findings are not verified fixes. Run `python benchmark_flow.py` for the small development fixture corpus (not an independent benchmark).
 
 ## Validation
 

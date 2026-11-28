@@ -1,0 +1,86 @@
+[
+  {
+    "id": "console_sql",
+    "cwe": "CWE-89",
+    "expected": true,
+    "source": "value = input()\nquery = 'SELECT '+value\ncursor.execute(query)\n"
+  },
+  {
+    "id": "bound_sql",
+    "cwe": "CWE-89",
+    "expected": false,
+    "source": "value = input()\ncursor.execute('SELECT * FROM t WHERE id=?',(value,))\n"
+  },
+  {
+    "id": "console_eval",
+    "cwe": "CWE-95",
+    "expected": true,
+    "source": "value = input()\neval(value)\n"
+  },
+  {
+    "id": "constant_eval",
+    "cwe": "CWE-95",
+    "expected": false,
+    "source": "eval('2+2')\n"
+  },
+  {
+    "id": "reassigned",
+    "cwe": "CWE-95",
+    "expected": false,
+    "source": "value = input()\nvalue='fixed'\neval(value)\n"
+  },
+  {
+    "id": "branch",
+    "cwe": "CWE-95",
+    "expected": true,
+    "source": "value = 'fixed'\nif condition:\n    value=input()\neval(value)\n"
+  },
+  {
+    "id": "shell",
+    "cwe": "CWE-78",
+    "expected": true,
+    "source": "import subprocess as sp\nvalue=input()\nsp.run(value,shell=True)\n"
+  },
+  {
+    "id": "no_shell",
+    "cwe": "CWE-78",
+    "expected": false,
+    "source": "import subprocess\nvalue=input()\nsubprocess.run(['echo',value])\n"
+  },
+  {
+    "id": "http",
+    "cwe": "CWE-918",
+    "expected": true,
+    "source": "import requests\nurl=input()\nrequests.get(url)\n"
+  },
+  {
+    "id": "fixed_http",
+    "cwe": "CWE-918",
+    "expected": false,
+    "source": "import requests\nrequests.get('https://example.org')\n"
+  },
+  {
+    "id": "deserialization",
+    "cwe": "CWE-502",
+    "expected": true,
+    "source": "import pickle\nvalue=input()\npickle.loads(value)\n"
+  },
+  {
+    "id": "template",
+    "cwe": "CWE-1336",
+    "expected": true,
+    "source": "from flask import request,render_template_string\nvalue=request.args.get('q')\nrender_template_string(value)\n"
+  },
+  {
+    "id": "unknown_transform",
+    "cwe": "CWE-95",
+    "expected": true,
+    "source": "value=input()\neval(transform(value))\n"
+  },
+  {
+    "id": "loop_flow",
+    "cwe": "CWE-95",
+    "expected": true,
+    "source": "value=input()\nfor item in items:\n    eval(value)\n"
+  }
+]

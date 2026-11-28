@@ -1,0 +1,7 @@
+# Phase 2 — bounded local data flow and validation
+
+The Phase 1 main workflow succeeded: https://github.com/Tahdaikhhui/CodeGuard/actions/runs/46157302539. The previous upgrade branch passed 34 regression tests and completed configured checks on 10 files. This increment implements selected Python intraprocedural may-flow and trace presentation, a conservative exact-location comparison command, and a labelled development fixture benchmark with intentional blind spots. Source code is never executed. The output is not proof of exploitability.
+
+Design limits: no interprocedural or cross-file flow, full CFG, loop or exception modeling, comprehensive alias resolution, sanitizer semantics, or JS/TS flow. Unknown calls terminate traces but are not deemed safe. Results can over- or under-report. Exact-location comparisons are sensitive to code movement and engine version. The benchmark contains development fixtures, including deliberately unsupported cases, not an independent evaluation. Do not publish general accuracy claims.
+
+Remaining roadmap: independent benchmarks and dependency audit, browser/print verification, deeper SAST, SCA and SBOM, configuration/secret engine expansion, persisted review history, organizational identity/tenant boundaries, hardened worker sandbox, GitHub App integration, optional AI with opt-in privacy, production and business validation. No public deployment or billing.
